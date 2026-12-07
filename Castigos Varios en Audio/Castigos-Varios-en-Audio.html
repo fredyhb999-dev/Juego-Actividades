@@ -164,6 +164,14 @@
     background: linear-gradient(90deg, var(--coral), var(--teal));
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
+  #progreso{
+    font-family:'Chakra Petch', sans-serif;
+    font-size:.78rem; font-weight:600; letter-spacing:.14em;
+    text-transform:uppercase;
+    color: var(--fg-muted);
+    margin-top:10px;
+    font-variant-numeric: tabular-nums;
+  }
   #estadoPlayer{
     font-size:1.05rem; margin-top:14px; color: var(--fg-muted);
     font-variant-numeric: tabular-nums;
@@ -208,6 +216,46 @@
     text-align:center;
     left:0; right:0;
   }
+
+  /* ---------- RECOMPENSA CONFIGURABLE ---------- */
+  #modalRecompensa{
+    position:fixed; inset:0; z-index:10050;
+    display:none; align-items:center; justify-content:center;
+    padding:24px;
+    background:rgba(8,6,14,.75);
+    -webkit-backdrop-filter:blur(6px);
+    backdrop-filter:blur(6px);
+  }
+  .recompensa-card{
+    width:100%; max-width:340px;
+    background:var(--card);
+    border:1px solid var(--card-border);
+    border-radius:18px;
+    padding:28px 22px;
+    text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.6);
+  }
+  .recompensa-icono{
+    font-size:52px; line-height:1; margin-bottom:12px;
+  }
+  .recompensa-titulo{
+    font-family:'Chakra Petch', sans-serif;
+    font-weight:700; font-size:1.5rem; line-height:1.25;
+    margin-bottom:22px;
+    background:linear-gradient(90deg, var(--coral), var(--teal));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .recompensa-boton{
+    font-family:'Chakra Petch', sans-serif;
+    font-weight:700; letter-spacing:.06em; font-size:1.05rem;
+    width:100%; padding:14px;
+    color:var(--bg);
+    background:linear-gradient(90deg, var(--coral), var(--teal));
+    border:none; border-radius:14px;
+    cursor:pointer;
+    transition: transform .15s ease;
+  }
+  .recompensa-boton:active{ transform:scale(.97); }
 </style>
 </head>
 
@@ -232,6 +280,11 @@
     <input id="proporcion" type="number" min="1" step="1" value="2" inputmode="numeric">
   </div>
 
+  <div class="campo">
+    <label for="recompensa">Recompensa cada X audios (0 = sin recompensa)</label>
+    <input id="recompensa" type="number" min="0" step="1" value="0" inputmode="numeric">
+  </div>
+
   <button id="btnIniciar">Iniciar</button>
   <div id="configMsg"></div>
 </div>
@@ -240,6 +293,7 @@
   <div id="icono">⏸</div>
   <div id="categoriaAudio"></div>
   <div id="nombreAudio"></div>
+  <div id="progreso" style="display:none">1 de 10</div>
   <div id="estadoPlayer"></div>
   <div id="contador" class="hidden"></div>
   <button id="siguiente">⏭ Siguiente audio</button>
@@ -248,6 +302,14 @@
     Toca cualquier parte de la pantalla
     <br>
     para Pausar / Reanudar
+  </div>
+</div>
+
+<div id="modalRecompensa">
+  <div class="recompensa-card">
+    <div class="recompensa-icono">🎁</div>
+    <div class="recompensa-titulo">Cobra tu recompensa</div>
+    <button id="btnAceptar" class="recompensa-boton">Aceptar</button>
   </div>
 </div>
 
@@ -272,6 +334,7 @@ const configEl=document.getElementById("config");
 const temasEl=document.getElementById("temas");
 const minutosInput=document.getElementById("minutos");
 const proporcionInput=document.getElementById("proporcion");
+const recompensaInput=document.getElementById("recompensa");
 const btnIniciar=document.getElementById("btnIniciar");
 const configMsg=document.getElementById("configMsg");
 const player=document.getElementById("player");
@@ -281,9 +344,12 @@ const categoriaAudio=document.getElementById("categoriaAudio");
 const nombre=document.getElementById("nombreAudio");
 const estadoPlayer=document.getElementById("estadoPlayer");
 const contador=document.getElementById("contador");
+const progreso=document.getElementById("progreso");
 const btnSiguiente=document.getElementById("siguiente");
 const btnExtra=document.getElementById("extra");
 const audioExtra=document.getElementById("audioExtra");
+const modalRecompensa=document.getElementById("modalRecompensa");
+const btnAceptar=document.getElementById("btnAceptar");
 
 const CLAVE_CFG="audio_c4minutos_cfg";
 
@@ -323,6 +389,13 @@ let enExtra=false;
 let recuerdo=null;      // estado de la partida antes de entrar al extra
 let intervaloExtra=null;
 let tiempoExtra=0;
+
+// Recompensa configurable cada X audios (0 = sin recompensa)
+let recompensaCada=0;
+let accionesHechas=0;
+let recompensaAbierta=false;
+let recompensaAccion="espera";
+let recompensaAntes=null;
 
 const extensionesAudio=[".mp3",".wav",".ogg",".m4a",".aac"];
 
@@ -366,6 +439,7 @@ function cargarCfg(){
         const c=JSON.parse(raw);
         if(c.minutos) minutosInput.value=c.minutos;
         if(c.proporcion) proporcionInput.value=c.proporcion;
+        if(c.recompensa!==undefined) recompensaInput.value=c.recompensa;
         if(Array.isArray(c.temas)){
             temasGuardados=c.temas.slice(0,2);
         }else if(c.tema){
@@ -380,6 +454,7 @@ function guardarCfg(){
         localStorage.setItem(CLAVE_CFG,JSON.stringify({
             minutos:minutosInput.value,
             proporcion:proporcionInput.value,
+            recompensa:recompensaInput.value,
             temas:temasElegidos
         }));
     }catch(e){}
@@ -645,6 +720,8 @@ function reproducir(item){
     audio.play()
     .then(()=>{
         fallosConsecutivos=0;
+        accionesHechas++;
+        actualizarProgreso();
         player.className="playing";
         icono.textContent="⏸";
         categoriaAudio.textContent=(temasActuales.length ? temasActuales.join(" + ") + " · " : "") + (item.categoria || "");
@@ -733,14 +810,68 @@ function iniciarCuenta(){
     },1000);
 }
 
+function actualizarProgreso(){
+    if(recompensaCada<=0){
+        progreso.style.display="none";
+        return;
+    }
+    progreso.style.display="";
+    const n=Math.max(1,Math.min(accionesHechas,recompensaCada));
+    progreso.textContent=n+" de "+recompensaCada;
+}
+
+function hayRecompensa(){
+    return recompensaCada>0 && accionesHechas>=recompensaCada;
+}
+
 function saltarAlSiguiente(){
     if(detenido) return;
     clearInterval(intervalo);
     intervalo=null;
     pausadoManual=false;
     esperaPausada=false;
+
+    if(hayRecompensa()){
+        mostrarRecompensa("avanzar");
+        return;
+    }
+
     avanzar();
 }
+
+function mostrarRecompensa(accion){
+    recompensaAbierta=true;
+    recompensaAccion=accion;
+
+    clearInterval(intervalo);
+    intervalo=null;
+    esperaPausada=false;
+    audio.pause();
+
+    modalRecompensa.style.display="flex";
+}
+
+btnAceptar.onclick=()=>{
+    if(!recompensaAbierta) return;
+
+    recompensaAbierta=false;
+    modalRecompensa.style.display="none";
+    accionesHechas=0;
+    actualizarProgreso();
+
+    const accion=recompensaAccion;
+    recompensaAccion="espera";
+
+    if(accion==="avanzar"){
+        avanzar();
+    }else if(accion==="continuar"){
+        const antes=recompensaAntes;
+        recompensaAntes=null;
+        continuarPartida(antes);
+    }else{
+        programarSiguiente(minutosEspera);
+    }
+};
 
 //---------------------------------------------
 // Acción extra: interrumpe la partida, suena un audio de Extras
@@ -762,7 +893,7 @@ function siguienteExtra(){
 
 function entrarEnExtra(){
 
-    if(detenido || enExtra) return;
+    if(detenido || enExtra || recompensaAbierta) return;
 
     const item=siguienteExtra();
     if(!item) return;
@@ -807,6 +938,8 @@ function entrarEnExtra(){
     audioExtra.play()
     .then(()=>{
         if(!enExtra) return;
+        accionesHechas++;
+        actualizarProgreso();
         player.className="playing";
         icono.textContent="🎲";
         categoriaAudio.textContent=(temasActuales.length ? temasActuales.join(" + ") + " · " : "") + "Extras";
@@ -881,6 +1014,18 @@ function salirDelExtra(){
     const antes=recuerdo;
     recuerdo=null;
 
+    if(hayRecompensa()){
+        recompensaAntes=antes;
+        mostrarRecompensa("continuar");
+        return;
+    }
+
+    continuarPartida(antes);
+}
+
+function continuarPartida(antes){
+    if(!antes) return;
+
     if(antes.modo==="audio"){
         audio.play().catch(()=>falloDeAudio());
         return;
@@ -923,6 +1068,12 @@ function reiniciarSesion(){
     enExtra=false;
     recuerdo=null;
     esperaPausada=false;
+    accionesHechas=0;
+    recompensaAbierta=false;
+    recompensaAccion="espera";
+    recompensaAntes=null;
+    actualizarProgreso();
+    modalRecompensa.style.display="none";
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
@@ -942,9 +1093,14 @@ function reiniciarSesion(){
 }
 
 audio.onended=()=>{
-    if(!pausadoManual && !detenido){
-        programarSiguiente(minutosEspera);
+    if(pausadoManual || detenido) return;
+
+    if(hayRecompensa()){
+        mostrarRecompensa("espera");
+        return;
     }
+
+    programarSiguiente(minutosEspera);
 };
 
 audio.onerror=()=>{
@@ -963,6 +1119,8 @@ audioExtra.onerror=()=>{
 
 //---------------------------------------------
 player.onclick=()=>{
+
+    if(recompensaAbierta) return;
 
     if(detenido){
         reiniciarSesion();
@@ -1059,6 +1217,8 @@ btnIniciar.onclick=async()=>{
     const temas=temasElegidos.slice();
     const minutosValor=parseFloat(minutosInput.value);
     const proporcionValor=parseInt(proporcionInput.value,10);
+    const recompensaTexto=recompensaInput.value.trim();
+    const recompensaValor=recompensaTexto==="" ? 0 : parseInt(recompensaTexto,10);
 
     if(temas.length===0){
         configMsg.textContent="Elige al menos un tema.";
@@ -1075,8 +1235,14 @@ btnIniciar.onclick=async()=>{
         return;
     }
 
+    if(isNaN(recompensaValor) || recompensaValor<0){
+        configMsg.textContent="Escribe un número válido de audios para la recompensa (0 para no usarla).";
+        return;
+    }
+
     minutosEspera=minutosValor;
     proporcion=proporcionValor;
+    recompensaCada=recompensaValor;
     temasActuales=temas.slice();
     guardarCfg();
     configMsg.textContent="Cargando lista de audios...";
@@ -1108,6 +1274,12 @@ btnIniciar.onclick=async()=>{
     clearInterval(intervaloExtra);
     intervaloExtra=null;
     tiempoExtra=0;
+    accionesHechas=0;
+    recompensaAbierta=false;
+    recompensaAccion="espera";
+    recompensaAntes=null;
+    actualizarProgreso();
+    modalRecompensa.style.display="none";
     pasosCiclo=0;
     construirCiclo();
     pausadoManual=false;
