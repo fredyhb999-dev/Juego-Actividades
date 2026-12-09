@@ -447,6 +447,7 @@
 
     const card = document.createElement("div");
     card.className = "nivel-card";
+    card.dataset.leer = elegido.nombre;
     card.innerHTML = `
       <div class="nivel-label">Impacto ${nivel}</div>
       <div class="nivel-actividad">${elegido.nombre}</div>
@@ -456,11 +457,15 @@
 
   function generarRutinaCompleta(){
     listaEl.innerHTML = "";
+    const nombres = [];
     ARCHIVOS.forEach(({ nivel })=>{
-      listaEl.appendChild(crearTarjeta(nivel));
+      const card = crearTarjeta(nivel);
+      listaEl.appendChild(card);
+      nombres.push(card.dataset.leer);
     });
     btnSiguiente.textContent = "Siguiente";
     mostrarResultado();
+    decirLista(nombres);
   }
 
   // ---------- Voz: leer la imposición en voz alta ----------
@@ -491,33 +496,65 @@
     return voces.find(voz => normal(voz).startsWith("es")) || null;
   }
 
-  function decir(texto){
+  // Cola de voz: permite leer varias actividades seguidas sin que una corte
+  // a la otra. Al pedir algo nuevo se reemplaza la cola anterior.
+  let colaVoz = [];
+  let tokenVoz = 0;
+
+  function decirLista(textos){
     if(!("speechSynthesis" in window)) return;
     if(window.Sonido && !window.Sonido.activo()) return;
-    try{
-      const frase = new SpeechSynthesisUtterance(texto);
-      const voz = vozEnEspanol();
-      if(voz){
-        frase.voice = voz;
-        frase.lang = voz.lang;
-      }else{
-        frase.lang = "es-MX";
-      }
-      frase.rate = 1;
 
-      // En Chrome, hablar justo después de cancelar puede perder la frase
-      // nueva y la imposición se queda sin voz. Si no hay nada sonando, se
-      // habla al instante; si lo hay, se espera a que el motor cancele.
-      const sonando = speechSynthesis.speaking || speechSynthesis.pending;
-      if(sonando){
-        speechSynthesis.cancel();
-        setTimeout(()=>{
-          try{ speechSynthesis.speak(frase); }catch(e){}
-        }, 250);
-      }else{
+    const limpios = textos.filter(texto => typeof texto === "string" && texto.trim().length > 0);
+    if(limpios.length === 0) return;
+
+    colaVoz = limpios.slice();
+    tokenVoz++;
+    const token = tokenVoz;
+
+    // En Chrome, hablar justo después de cancelar puede perder la frase
+    // nueva. Si no hay nada sonando, se habla al instante; si lo hay, se
+    // espera a que el motor termine de cancelar.
+    const sonando = speechSynthesis.speaking || speechSynthesis.pending;
+    if(sonando){
+      try{ speechSynthesis.cancel(); }catch(e){}
+    }
+
+    const siguiente = ()=>{
+      if(token !== tokenVoz) return;
+      if(colaVoz.length === 0) return;
+
+      const texto = colaVoz.shift();
+      try{
+        const frase = new SpeechSynthesisUtterance(texto);
+        const voz = vozEnEspanol();
+        if(voz){
+          frase.voice = voz;
+          frase.lang = voz.lang;
+        }else{
+          frase.lang = "es-MX";
+        }
+        frase.rate = 1;
+        frase.onend = siguiente;
+        frase.onerror = siguiente;
         speechSynthesis.speak(frase);
-      }
-    }catch(e){}
+      }catch(e){}
+    };
+
+    if(sonando) setTimeout(siguiente, 250);
+    else siguiente();
+  }
+
+  function decir(texto){
+    decirLista([texto]);
+  }
+
+  function detenerVoz(){
+    colaVoz = [];
+    tokenVoz++;
+    if("speechSynthesis" in window){
+      try{ speechSynthesis.cancel(); }catch(e){}
+    }
   }
 
   // Despierta la lista de voces del teléfono antes de usarla.
@@ -612,8 +649,10 @@
   // ---------- Flujo por actividad: una tarjeta por nivel ----------
   function agregarActividad(){
     turno++;
-    listaEl.appendChild(crearTarjeta(turno));
+    const card = crearTarjeta(turno);
+    listaEl.appendChild(card);
     btnSiguiente.textContent = turno < ARCHIVOS.length ? "Continuar" : "Siguiente";
+    decir(card.dataset.leer);
   }
 
   async function empezarRondaActividad(){
@@ -654,6 +693,7 @@
   }
 
   function mostrarInicio(){
+    detenerVoz();
     resultadoEl.style.display = "none";
     imposicionesEl.style.display = "none";
     inicioEl.style.display = "flex";
