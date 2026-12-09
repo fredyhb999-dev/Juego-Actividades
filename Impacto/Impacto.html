@@ -495,7 +495,6 @@
     if(!("speechSynthesis" in window)) return;
     if(window.Sonido && !window.Sonido.activo()) return;
     try{
-      speechSynthesis.cancel();
       const frase = new SpeechSynthesisUtterance(texto);
       const voz = vozEnEspanol();
       if(voz){
@@ -505,7 +504,19 @@
         frase.lang = "es-MX";
       }
       frase.rate = 1;
-      speechSynthesis.speak(frase);
+
+      // En Chrome, hablar justo después de cancelar puede perder la frase
+      // nueva y la imposición se queda sin voz. Si no hay nada sonando, se
+      // habla al instante; si lo hay, se espera a que el motor cancele.
+      const sonando = speechSynthesis.speaking || speechSynthesis.pending;
+      if(sonando){
+        speechSynthesis.cancel();
+        setTimeout(()=>{
+          try{ speechSynthesis.speak(frase); }catch(e){}
+        }, 250);
+      }else{
+        speechSynthesis.speak(frase);
+      }
     }catch(e){}
   }
 
