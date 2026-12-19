@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Impactante</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg: #120e1c;
+    --bg-2: #1a1428;
+    --card: #201933;
+    --card-border: #322a4a;
+    --fg: #f4f1fb;
+    --fg-muted: #a599c7;
+    --coral: #ff6a5c;
+    --teal: #2fd9c7;
+    --coral-glow: rgba(255, 106, 92, .35);
+    --teal-glow: rgba(47, 217, 199, .35);
+  }
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body{
+    margin:0; padding:0; min-height:100%; width:100%;
+    color:var(--fg);
+    font-family: 'Inter', system-ui, sans-serif;
+    background:
+      radial-gradient(circle at 15% 0%, var(--bg-2), transparent 55%),
+      radial-gradient(circle at 100% 30%, #1c1330, transparent 45%),
+      var(--bg);
+    user-select:none;
+  }
+  .oculto{ display:none !important; }
+
+  .eyebrow{
+    font-family:'Chakra Petch', sans-serif;
+    font-size:.78rem; letter-spacing:.35em; text-transform:uppercase;
+    color:var(--fg-muted); margin:0 0 12px;
+  }
+  h1{
+    font-family:'Chakra Petch', sans-serif;
+    font-weight:700; font-size:2rem; margin:0 0 12px;
+    width:fit-content; margin-left:auto; margin-right:auto;
+    background:linear-gradient(90deg, var(--coral), var(--teal));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+
+  /* ---------- pantalla de inicio ---------- */
+  #inicio{
+    min-height:100dvh; width:100%;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    text-align:center;
+    padding: max(76px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
+  }
+  #inicio .ayuda{
+    font-size:.92rem; color:var(--fg-muted);
+    max-width:320px; margin:0 0 22px; line-height:1.5;
+  }
+  #formInicio{
+    width:100%; max-width:340px;
+    display:flex; flex-direction:column; gap:14px;
+  }
+  #formInicio label{
+    display:flex; justify-content:space-between; align-items:baseline; gap:10px;
+    font-size:.85rem; color:var(--fg-muted); text-align:left;
+  }
+  #formInicio label span{ color:var(--teal); font-weight:600; font-size:.78rem; white-space:nowrap; }
+  #segundos{
+    width:100%;
+    font-family:'Chakra Petch', sans-serif; font-weight:600;
+    font-size:1.7rem; text-align:center;
+    color:var(--fg);
+    background:var(--card);
+    border:1px solid var(--card-border);
+    border-radius:14px;
+    padding:14px;
+    outline:none;
+  }
+  #segundos:focus{ border-color:var(--teal); }
+
+  .btn-principal{
+    font-family:'Chakra Petch', sans-serif;
+    font-weight:700; letter-spacing:.06em; font-size:1.05rem;
+    width:100%;
+    padding:16px;
+    color:var(--bg);
+    background:linear-gradient(90deg, var(--coral), var(--teal));
+    border:none; border-radius:14px;
+    cursor:pointer;
+    transition:transform .15s ease;
+  }
+  .btn-principal:active{ transform:scale(.97); }
+  .btn-principal:disabled{ opacity:.6; cursor:default; }
+
+  #msg{
+    margin-top:16px; min-height:20px; max-width:340px;
+    font-size:.85rem; color:var(--coral); text-align:center;
+  }
+
+  /* ---------- pantalla de reproducción ---------- */
+  #reproduccion{
+    display:none;
+    min-height:100dvh; width:100%;
+    flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    padding: max(84px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
+  }
+  .reto-card{
+    width:100%; max-width:460px;
+    min-height:170px;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--card);
+    border:1px solid var(--card-border);
+    border-radius:20px;
+    padding:28px 24px;
+    position:relative; overflow:hidden;
+    font-family:'Chakra Petch', sans-serif;
+    font-weight:600; font-size:1.45rem; line-height:1.4;
+    box-shadow:0 24px 60px -28px rgba(0,0,0,.7);
+  }
+  .reto-card::before{
+    content:"";
+    position:absolute; inset:0 auto 0 0;
+    width:5px;
+    background:linear-gradient(180deg, var(--coral), var(--teal));
+  }
+  .estado{
+    min-height:22px;
+    margin:18px 0 22px;
+    font-size:.88rem; color:var(--fg-muted);
+  }
+  .btn-pausar{
+    font-family:'Chakra Petch', sans-serif;
+    font-weight:600; letter-spacing:.05em; font-size:.95rem;
+    padding:13px 34px;
+    color:var(--fg);
+    background:var(--bg);
+    border:1px solid var(--card-border);
+    border-radius:12px;
+    cursor:pointer;
+    transition:transform .15s ease, border-color .2s ease;
+  }
+  .btn-pausar:active{ transform:scale(.97); }
+  .btn-pausar.pausado{ border-color:var(--teal); }
+</style>
+</head>
+<body>
+
+<div id="inicio">
+  <p class="eyebrow">Impactante</p>
+  <h1>¿Cada cuánto tiempo?</h1>
+  <p class="ayuda">Elige cada cuántos segundos aparecerá el siguiente reto.</p>
+  <form id="formInicio" novalidate>
+    <label for="segundos">Segundos entre retos <span>5 a 180</span></label>
+    <input type="number" id="segundos" min="5" max="180" step="1" value="10" inputmode="numeric" autocomplete="off">
+    <button type="submit" id="btnAceptar" class="btn-principal">Aceptar</button>
+  </form>
+  <div id="msg" role="alert"></div>
+</div>
+
+<div id="reproduccion">
+  <p class="eyebrow">Impactante</p>
+  <h1>Reto</h1>
+  <div id="reto" class="reto-card oculto"></div>
+  <p id="estado" class="estado"></p>
+  <button type="button" id="btnPausar" class="btn-pausar">Pausar</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ====== CONFIGURACIÓN ======
+  const ARCHIVOS = [
+    "Impacto 1.json",
+    "Impacto 2.json",
+    "Impacto 3.json",
+    "Impacto 4.json",
+    "Impacto 5.json",
+    "Imposiciones.json",
+    "Comportamiento.json"
+  ];
+  const ESPERA_INICIAL_MS = 30000;
+  const SEG_MIN = 5;
+  const SEG_MAX = 180;
+  // ============================
+
+  const inicioEl = document.getElementById("inicio");
+  const formInicio = document.getElementById("formInicio");
+  const inputSegundos = document.getElementById("segundos");
+  const btnAceptar = document.getElementById("btnAceptar");
+  const msgEl = document.getElementById("msg");
+  const reproduccionEl = document.getElementById("reproduccion");
+  const retoEl = document.getElementById("reto");
+  const estadoEl = document.getElementById("estado");
+  const btnPausar = document.getElementById("btnPausar");
+
+  let retos = null;            // lista con todos los retos de los 7 archivos
+  let ultimoReto = null;       // evita repetir el mismo reto seguido
+  let retoActual = "";
+  let intervaloMs = 0;
+  let fase = "inicio";         // "inicio" | "inicial" | "mostrando" | "espera"
+  let reproduciendo = false;
+  let pausado = false;
+  let cargando = false;
+  let tokenVoz = 0;
+  let wakeLock = null;
+
+  let timerId = null;
+  let finTimer = 0;
+  let restanteTimer = 0;
+  let callbackTimer = null;
+
+  // ---------- Wake Lock: mantener la pantalla encendida ----------
+  async function pedirWakeLock(){
+    try{
+      if("wakeLock" in navigator && !wakeLock){
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => { wakeLock = null; });
+      }
+    }catch(e){
+      console.warn("No se pudo activar Wake Lock:", e);
+    }
+  }
+
+  function liberarWakeLock(){
+    if(wakeLock){
+      try{ wakeLock.release(); }catch(e){}
+      wakeLock = null;
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if(document.visibilityState === "visible" && reproduciendo && !pausado){
+      pedirWakeLock();
+    }
+  });
+
+  // ---------- Temporizador que se puede pausar y reanudar ----------
+  function iniciarTemporizador(ms, callback){
+    clearTimeout(timerId);
+    callbackTimer = callback;
+    restanteTimer = ms;
+    finTimer = Date.now() + ms;
+    timerId = setTimeout(() => {
+      timerId = null;
+      restanteTimer = 0;
+      const cb = callbackTimer;
+      callbackTimer = null;
+      if(cb) cb();
+    }, ms);
+  }
+
+  function pausarTemporizador(){
+    if(timerId !== null){
+      clearTimeout(timerId);
+      timerId = null;
+      restanteTimer = Math.max(0, finTimer - Date.now());
+    }
+  }
+
+  // ---------- Carga de los 7 archivos ----------
+  async function cargarRetos(){
+    const todos = [];
+    for(const archivo of ARCHIVOS){
+      const res = await fetch(archivo, { cache: "no-store" });
+      if(!res.ok){
+        throw new Error(`No se pudo cargar "${archivo}" (HTTP ${res.status})`);
+      }
+      const datos = await res.json();
+      if(!Array.isArray(datos)){
+        throw new Error(`"${archivo}" no es una lista válida`);
+      }
+      datos.forEach(item => {
+        let texto = "";
+        if(typeof item === "string") texto = item;
+        else if(item && typeof item.nombre === "string") texto = item.nombre;
+        else if(item && typeof item.descripcion === "string") texto = item.descripcion;
+        texto = texto.trim();
+        if(texto) todos.push(texto);
+      });
+    }
+    if(todos.length === 0){
+      throw new Error("No hay retos en los archivos.");
+    }
+    return todos;
+  }
+
+  // ---------- Elección aleatoria: todos los retos con el mismo peso ----------
+  function elegirReto(){
+    if(retos.length === 1) return retos[0];
+    let pool = retos;
+    if(ultimoReto !== null){
+      const otros = retos.filter(texto => texto !== ultimoReto);
+      if(otros.length > 0) pool = otros;
+    }
+    const elegido = pool[Math.floor(Math.random() * pool.length)];
+    ultimoReto = elegido;
+    return elegido;
+  }
+
+  // ---------- Voz y ciclo de retos ----------
+  function programarSiguiente(){
+    fase = "espera";
+    iniciarTemporizador(intervaloMs, mostrarSiguiente);
+  }
+
+  function hablarRetoActual(){
+    const token = ++tokenVoz;
+    const texto = retoActual;
+    let terminado = false;
+    let vigilante = null;
+
+    const terminar = () => {
+      if(terminado) return;
+      terminado = true;
+      if(vigilante) clearInterval(vigilante);
+      if(token !== tokenVoz) return;
+      if(!reproduciendo || pausado) return;
+      programarSiguiente();
+    };
+
+    if(window.Voz){
+      Voz.hablar(texto, terminar);
+    }else{
+      terminar();
+    }
+
+    // Respaldo: si el navegador no avisa el final de la voz (por ejemplo,
+    // al silenciarla desde la bocina), se detecta que ya dejó de hablar.
+    if(!terminado && "speechSynthesis" in window){
+      const arranque = performance.now();
+      let hablo = false;
+      vigilante = setInterval(() => {
+        if(terminado) return;
+        if(token !== tokenVoz){
+          clearInterval(vigilante);
+          return;
+        }
+        if(speechSynthesis.speaking || speechSynthesis.pending){
+          hablo = true;
+          return;
+        }
+        if(hablo || performance.now() - arranque > 2000){
+          terminar();
+        }
+      }, 250);
+    }
+  }
+
+  function mostrarSiguiente(){
+    if(!reproduciendo || pausado) return;
+    fase = "mostrando";
+    retoActual = elegirReto();
+    retoEl.textContent = retoActual;
+    retoEl.classList.remove("oculto");
+    estadoEl.textContent = "";
+    hablarRetoActual();
+  }
+
+  // ---------- Pausar y reanudar ----------
+  function pausar(){
+    if(!reproduciendo || pausado) return;
+    pausado = true;
+    btnPausar.textContent = "Reanudar";
+    btnPausar.classList.add("pausado");
+    estadoEl.textContent = "En pausa";
+
+    if(fase === "mostrando"){
+      tokenVoz++;
+      if("speechSynthesis" in window){
+        try{ speechSynthesis.cancel(); }catch(e){}
+      }
+      restanteTimer = intervaloMs;
+    }else{
+      pausarTemporizador();
+    }
+    liberarWakeLock();
+  }
+
+  function reanudar(){
+    if(!reproduciendo || !pausado) return;
+    pausado = false;
+    btnPausar.textContent = "Pausar";
+    btnPausar.classList.remove("pausado");
+    estadoEl.textContent = fase === "inicial" ? "Comenzando en 30 segundos…" : "";
+    pedirWakeLock();
+
+    if(fase === "mostrando"){
+      hablarRetoActual();
+    }else{
+      const cb = callbackTimer;
+      iniciarTemporizador(restanteTimer, cb);
+    }
+  }
+
+  // ---------- Arranque ----------
+  function leerSegundos(){
+    const texto = inputSegundos.value.trim();
+    if(!/^\d+$/.test(texto)) return null;
+    const numero = Number(texto);
+    if(numero < SEG_MIN || numero > SEG_MAX) return null;
+    return numero;
+  }
+
+  function iniciarJuego(){
+    inicioEl.style.display = "none";
+    reproduccionEl.style.display = "flex";
+
+    reproduciendo = true;
+    pausado = false;
+    fase = "inicial";
+    ultimoReto = null;
+    retoActual = "";
+    retoEl.textContent = "";
+    retoEl.classList.add("oculto");
+    estadoEl.textContent = "Comenzando en 30 segundos…";
+    btnPausar.textContent = "Pausar";
+    btnPausar.classList.remove("pausado");
+
+    pedirWakeLock();
+    iniciarTemporizador(ESPERA_INICIAL_MS, mostrarSiguiente);
+  }
+
+  async function aceptar(){
+    if(cargando || reproduciendo) return;
+
+    const segundos = leerSegundos();
+    if(segundos === null){
+      msgEl.textContent = `Escribe un número entero entre ${SEG_MIN} y ${SEG_MAX} segundos.`;
+      return;
+    }
+    msgEl.textContent = "";
+    intervaloMs = segundos * 1000;
+
+    if(!retos){
+      cargando = true;
+      btnAceptar.disabled = true;
+      btnAceptar.textContent = "Cargando...";
+      try{
+        retos = await cargarRetos();
+      }catch(e){
+        msgEl.textContent = e.message;
+        btnAceptar.disabled = false;
+        btnAceptar.textContent = "Aceptar";
+        cargando = false;
+        return;
+      }
+      cargando = false;
+      btnAceptar.disabled = false;
+      btnAceptar.textContent = "Aceptar";
+    }
+
+    iniciarJuego();
+  }
+
+  formInicio.addEventListener("submit", (e) => {
+    e.preventDefault();
+    aceptar();
+  });
+
+  btnPausar.addEventListener("click", () => {
+    if(pausado) reanudar();
+    else pausar();
+  });
+
+  // ---------- Salir: detener voz, tiempos y pantalla encendida ----------
+  function salir(){
+    reproduciendo = false;
+    pausado = false;
+    clearTimeout(timerId);
+    timerId = null;
+    callbackTimer = null;
+    tokenVoz++;
+    if("speechSynthesis" in window){
+      try{ speechSynthesis.cancel(); }catch(e){}
+    }
+    liberarWakeLock();
+  }
+  window.addEventListener("pagehide", salir);
+
+  // Despierta la lista de voces del teléfono antes de usarla.
+  if("speechSynthesis" in window){
+    speechSynthesis.getVoices();
+  }
+
+})();
+</script>
+<script src="../js/volver.js" data-padre="../Juegos.html"></script>
+<script src="../js/sonido.js"></script>
+<script src="../js/voz.js"></script>
+<script src="../js/ruido.js" data-archivo="Comportamiento.json"></script>
+</body>
+</html>
