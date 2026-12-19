@@ -175,15 +175,16 @@
   "use strict";
 
   // ====== CONFIGURACIÓN ======
-  const ARCHIVOS = [
-    "Impacto 1.json",
-    "Impacto 2.json",
-    "Impacto 3.json",
-    "Impacto 4.json",
-    "Impacto 5.json",
-    "Imposiciones.json",
-    "Comportamiento.json"
+  const CATEGORIAS = [
+    { archivo: "Impacto 1.json", peso: 1 },
+    { archivo: "Impacto 2.json", peso: 3 },
+    { archivo: "Impacto 3.json", peso: 1 },
+    { archivo: "Impacto 4.json", peso: 1 },
+    { archivo: "Impacto 5.json", peso: 3 },
+    { archivo: "Imposiciones.json", peso: 1 },
+    { archivo: "Comportamiento.json", peso: 1 }
   ];
+  const ENFRIAMIENTO = 3; // retos de otras categorías antes de repetir una
   const ESPERA_INICIAL_MS = 30000;
   const SEG_MIN = 5;
   const SEG_MAX = 180;
@@ -199,7 +200,8 @@
   const estadoEl = document.getElementById("estado");
   const btnPausar = document.getElementById("btnPausar");
 
-  let retos = null;            // lista con todos los retos de los 7 archivos
+  let categorias = null;       // 7 archivos: { peso, retos: [...], ultimo }
+  let historialCategorias = []; // últimas categorías para el enfriamiento
   let ultimoReto = null;       // evita repetir el mismo reto seguido
   let retoActual = "";
   let intervaloMs = 0;
@@ -264,9 +266,9 @@
   }
 
   // ---------- Carga de los 7 archivos ----------
-  async function cargarRetos(){
-    const todos = [];
-    for(const archivo of ARCHIVOS){
+  async function cargarCategorias(){
+    const resultado = [];
+    for(const { archivo, peso } of CATEGORIAS){
       const res = await fetch(archivo, { cache: "no-store" });
       if(!res.ok){
         throw new Error(`No se pudo cargar "${archivo}" (HTTP ${res.status})`);
@@ -275,30 +277,64 @@
       if(!Array.isArray(datos)){
         throw new Error(`"${archivo}" no es una lista válida`);
       }
+      const retos = [];
       datos.forEach(item => {
         let texto = "";
         if(typeof item === "string") texto = item;
         else if(item && typeof item.nombre === "string") texto = item.nombre;
         else if(item && typeof item.descripcion === "string") texto = item.descripcion;
         texto = texto.trim();
-        if(texto) todos.push(texto);
+        if(texto) retos.push(texto);
       });
+      if(retos.length === 0){
+        throw new Error(`"${archivo}" no tiene retos válidos.`);
+      }
+      resultado.push({ peso, retos, ultimo: null });
     }
-    if(todos.length === 0){
-      throw new Error("No hay retos en los archivos.");
-    }
-    return todos;
+    return resultado;
   }
 
-  // ---------- Elección aleatoria: todos los retos con el mismo peso ----------
-  function elegirReto(){
-    if(retos.length === 1) return retos[0];
-    let pool = retos;
-    if(ultimoReto !== null){
-      const otros = retos.filter(texto => texto !== ultimoReto);
-      if(otros.length > 0) pool = otros;
+  // ---------- Elección: primero la categoría, luego el reto ----------
+  function elegirCategoria(){
+    const bloqueadas = new Set(historialCategorias);
+    let opciones = [];
+    categorias.forEach((cat, i) => {
+      if(!bloqueadas.has(i)) opciones.push({ i, peso: Math.max(0, cat.peso) });
+    });
+    // Si por alguna razón no quedara ninguna libre, se abre todo otra vez.
+    if(opciones.length === 0){
+      opciones = categorias.map((cat, i) => ({ i, peso: Math.max(0, cat.peso) }));
     }
-    const elegido = pool[Math.floor(Math.random() * pool.length)];
+
+    const totalPeso = opciones.reduce((acc, op) => acc + op.peso, 0);
+    if(totalPeso <= 0){
+      return opciones[Math.floor(Math.random() * opciones.length)].i;
+    }
+    let r = Math.random() * totalPeso;
+    for(const op of opciones){
+      r -= op.peso;
+      if(r <= 0) return op.i;
+    }
+    return opciones[opciones.length - 1].i;
+  }
+
+  function elegirReto(){
+    const indice = elegirCategoria();
+    const categoria = categorias[indice];
+
+    historialCategorias.push(indice);
+    if(historialCategorias.length > ENFRIAMIENTO) historialCategorias.shift();
+
+    let candidatos = categoria.retos;
+    if(candidatos.length > 1){
+      let filtrados = candidatos.filter(t => t !== categoria.ultimo && t !== ultimoReto);
+      if(filtrados.length === 0) filtrados = candidatos.filter(t => t !== categoria.ultimo);
+      if(filtrados.length === 0) filtrados = candidatos.filter(t => t !== ultimoReto);
+      if(filtrados.length > 0) candidatos = filtrados;
+    }
+
+    const elegido = candidatos[Math.floor(Math.random() * candidatos.length)];
+    categoria.ultimo = elegido;
     ultimoReto = elegido;
     return elegido;
   }
@@ -415,6 +451,8 @@
     pausado = false;
     fase = "inicial";
     ultimoReto = null;
+    historialCategorias = [];
+    categorias.forEach(cat => { cat.ultimo = null; });
     retoActual = "";
     retoEl.textContent = "";
     retoEl.classList.add("oculto");
@@ -437,12 +475,12 @@
     msgEl.textContent = "";
     intervaloMs = segundos * 1000;
 
-    if(!retos){
+    if(!categorias){
       cargando = true;
       btnAceptar.disabled = true;
       btnAceptar.textContent = "Cargando...";
       try{
-        retos = await cargarRetos();
+        categorias = await cargarCategorias();
       }catch(e){
         msgEl.textContent = e.message;
         btnAceptar.disabled = false;
